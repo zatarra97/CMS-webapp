@@ -26,7 +26,7 @@ body {
 }
 
 .container {
-  @apply max-w-[1500px] mx-auto;
+  @apply max-w-[1700px] mx-auto;
 }
 
 .animation-smooth {
@@ -53,6 +53,87 @@ body {
 
 .btn-white {
   @apply bg-white text-black hover:bg-black hover:text-white transition-all duration-[400ms] ease-in-out;
+}
+
+
+
+
+
+/* Stile link consistente per RichText */
+.cms-link {
+  @apply text-blue-600 hover:text-blue-800 underline cursor-pointer transition-colors;
+}
+
+/* Stili paragrafi per RichText */
+.cms-rich-text p {
+  @apply my-4;
+  min-height: 1.5em; /* Altezza minima per paragrafi vuoti */
+}
+
+.cms-rich-text p:first-child {
+  @apply mt-0;
+}
+
+.cms-rich-text p:last-child {
+  @apply mb-0;
+}
+
+/* Assicura che i paragrafi vuoti siano visibili */
+.cms-rich-text p:empty::before {
+  content: "\200B"; /* Zero-width space per mantenere l'altezza */
+  display: inline-block;
+}
+
+/* Stili liste per RichText */
+.cms-rich-text ul,
+.cms-rich-text ol {
+  @apply my-4 pl-6;
+}
+
+.cms-rich-text ul {
+  @apply list-disc;
+}
+
+.cms-rich-text ol {
+  @apply list-decimal;
+}
+
+.cms-rich-text li {
+  @apply my-2;
+}
+
+.cms-rich-text ul ul,
+.cms-rich-text ol ol,
+.cms-rich-text ul ol,
+.cms-rich-text ol ul {
+  @apply my-2 ml-4;
+}
+
+/* Stili heading per RichText */
+.cms-rich-text h1,
+.cms-rich-text h2,
+.cms-rich-text h3,
+.cms-rich-text h4,
+.cms-rich-text h5,
+.cms-rich-text h6 {
+  @apply font-semibold leading-tight mt-6 mb-3;
+}
+
+.cms-rich-text h1 {
+  @apply text-3xl;
+}
+
+.cms-rich-text h2 {
+  @apply text-2xl;
+}
+
+.cms-rich-text h3 {
+  @apply text-xl;
+}
+
+/* Stili blockquote per RichText */
+.cms-rich-text blockquote {
+  @apply border-l-4 border-gray-300 pl-4 my-4 italic text-gray-600;
 }
 
 /* Personalizzazione globale della scrollbar */

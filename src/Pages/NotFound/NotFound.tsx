@@ -26,7 +26,7 @@ export default function NotFound() {
 
 								<Link
 									to="/"
-									className="inline-flex items-center justify-center gap-2 px-8 py-4 bg-primary hover:bg-primary-dark text-white font-semibold rounded-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-primary/25"
+									className="inline-flex items-center justify-center gap-2 px-8 py-4 bg-primary hover:bg-primary-dark text-white font-semibold rounded-lg transition-all duration-300 transform hover:scale-105 shadow-lg hover:shadow-primary/25 cursor-pointer"
 								>
 									<FontAwesomeIcon icon={faHome} className="text-lg" />
 									<span>Torna alla home</span>
