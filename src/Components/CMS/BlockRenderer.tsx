@@ -1,5 +1,5 @@
 import React from "react"
-import { Block } from "../../types/cms"
+import { Block, LoopBackBlock } from "../../types/cms"
 import { HeroBlock } from "./blocks/HeroBlock"
 import { GalleryBlock } from "./blocks/GalleryBlock"
 import { RichTextBlock } from "./blocks/RichTextBlock"
@@ -8,7 +8,7 @@ import { NavigationBlock } from "./blocks/NavigationBlock"
 import { ContactBlock } from "./blocks/ContactBlock"
 
 interface BlockRendererProps {
-	block: Block
+	block: Block | LoopBackBlock
 }
 
 export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {

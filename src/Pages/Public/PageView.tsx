@@ -1,34 +1,67 @@
 import React, { useEffect, useState } from "react"
 import { useParams } from "react-router-dom"
-import { Page } from "../../types/cms"
-import { loadPages } from "../../services/cmsStorage"
+import { LoopBackPage, LoopBackBlock } from "../../types/cms"
+import { getPublishedPageBySlug } from "../../services/pageService"
+import { getBlocksByPageId } from "../../services/blockService"
 import { BlockRenderer } from "../../Components/CMS/BlockRenderer"
 import Footer from "../../Components/Footer"
 import PublicNavbar from "../../Components/PublicNavbar"
 
 const PageView: React.FC = () => {
 	const { slug } = useParams<{ slug: string }>()
-	const [page, setPage] = useState<Page | null>(null)
+	const [page, setPage] = useState<LoopBackPage | null>(null)
+	const [blocks, setBlocks] = useState<LoopBackBlock[]>([])
+	const [isLoading, setIsLoading] = useState(true)
 	const [notFound, setNotFound] = useState(false)
 
 	useEffect(() => {
-		if (!slug) {
-			setNotFound(true)
-			return
-		}
-
-		const pages = loadPages()
-		const foundPage = pages.find((p) => p.slug === slug && p.status === "published")
-
-		if (!foundPage) {
-			setNotFound(true)
-			return
-		}
-
-		setPage(foundPage)
+		loadPage()
 	}, [slug])
 
-	if (notFound) {
+	const loadPage = async () => {
+		if (!slug) {
+			setNotFound(true)
+			setIsLoading(false)
+			return
+		}
+
+		try {
+			setIsLoading(true)
+			// Carica solo pagine pubblicate
+			const pageData = await getPublishedPageBySlug(slug)
+
+			if (!pageData) {
+				setNotFound(true)
+				setIsLoading(false)
+				return
+			}
+
+			setPage(pageData)
+
+			// Carica i blocchi della pagina
+			if (pageData.id) {
+				const blocksData = await getBlocksByPageId(pageData.id)
+				setBlocks(blocksData)
+			} else {
+				setBlocks([])
+			}
+		} catch (error) {
+			console.error("Errore nel caricamento della pagina:", error)
+			setNotFound(true)
+		} finally {
+			setIsLoading(false)
+		}
+	}
+
+	if (isLoading) {
+		return (
+			<div className="min-h-screen bg-gray-50 flex items-center justify-center">
+				<p className="text-gray-600">Caricamento...</p>
+			</div>
+		)
+	}
+
+	if (notFound || !page) {
 		return (
 			<div className="min-h-screen bg-gray-50 flex flex-col">
 				<PublicNavbar />
@@ -46,15 +79,7 @@ const PageView: React.FC = () => {
 		)
 	}
 
-	if (!page) {
-		return (
-			<div className="min-h-screen bg-gray-50 flex items-center justify-center">
-				<p className="text-gray-600">Caricamento...</p>
-			</div>
-		)
-	}
-
-	const sortedBlocks = [...page.blocks].sort((a, b) => a.order - b.order)
+	const sortedBlocks = [...blocks].sort((a, b) => (a.order || 0) - (b.order || 0))
 
 	return (
 		<div className="min-h-screen bg-white flex flex-col">
@@ -68,7 +93,7 @@ const PageView: React.FC = () => {
 						</div>
 					</div>
 				) : (
-					sortedBlocks.map((block) => <BlockRenderer key={block.id} block={block} />)
+					sortedBlocks.map((block) => <BlockRenderer key={block.id || `block-${block.order}`} block={block} />)
 				)}
 			</main>
 			<Footer />

@@ -2,11 +2,13 @@ import React, { useState, useEffect } from "react"
 import { useParams, useNavigate, Link } from "react-router-dom"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Page, Block, BlockType } from "../../../types/cms"
-import { loadPages, savePages, createBlock } from "../../../services/cmsStorage"
+import { LoopBackPage, LoopBackBlock, BlockType } from "../../../types/cms"
+import { getPage, updatePage } from "../../../services/pageService"
+import { getBlocksByPageId, createBlock, updateBlock, deleteBlock } from "../../../services/blockService"
 import { BlockRenderer } from "../../../Components/CMS/BlockRenderer"
 import { RichTextEditor } from "../../../Components/CMS/RichTextEditor"
-import { pageSchema, blockDataSchema } from "../../../schemas/cmsSchema"
+import { loopBackPageSchema, blockDataSchema } from "../../../schemas/cmsSchema"
+import { toast } from "react-toastify"
 
 const LAYOUT_PREFERENCE_KEY = "cms_editor_layout_preference"
 
@@ -15,8 +17,11 @@ type LayoutPreference = "half" | "twoThirds"
 const PageEditor: React.FC = () => {
 	const { id } = useParams<{ id: string }>()
 	const navigate = useNavigate()
-	const [page, setPage] = useState<Page | null>(null)
-	const [editingBlockId, setEditingBlockId] = useState<string | null>(null)
+	const [page, setPage] = useState<LoopBackPage | null>(null)
+	const [blocks, setBlocks] = useState<LoopBackBlock[]>([])
+	const [isLoading, setIsLoading] = useState(true)
+	const [isSaving, setIsSaving] = useState(false)
+	const [editingBlockId, setEditingBlockId] = useState<number | null>(null)
 	const [showAddBlock, setShowAddBlock] = useState(false)
 	const [layoutPreference, setLayoutPreference] = useState<LayoutPreference>(() => {
 		const saved = localStorage.getItem(LAYOUT_PREFERENCE_KEY)
@@ -28,7 +33,7 @@ const PageEditor: React.FC = () => {
 		handleSubmit: handleSubmitPage,
 		formState: { errors: pageErrors },
 	} = useForm<{ title: string; slug: string; status: "draft" | "published" }>({
-		resolver: zodResolver(pageSchema.pick({ title: true, slug: true, status: true })),
+		resolver: zodResolver(loopBackPageSchema.pick({ title: true, slug: true, status: true })),
 	})
 
 	const {
@@ -43,97 +48,233 @@ const PageEditor: React.FC = () => {
 	})
 
 	useEffect(() => {
-		const pages = loadPages()
-		const foundPage = pages.find((p) => p.id === id)
-		if (!foundPage) {
+		loadPageData()
+	}, [id, navigate])
+
+	const loadPageData = async () => {
+		if (!id) {
 			navigate("/admin/pages")
 			return
 		}
-		setPage(foundPage)
-		registerPage("title", { value: foundPage.title })
-		registerPage("slug", { value: foundPage.slug })
-		registerPage("status", { value: foundPage.status })
-	}, [id, navigate, registerPage])
 
-	const onPageSubmit = (data: { title: string; slug: string; status: "draft" | "published" }) => {
-		if (!page) return
-
-		const pages = loadPages()
-		const updatedPages = pages.map((p) => (p.id === page.id ? { ...p, ...data } : p))
-		savePages(updatedPages)
-		setPage(updatedPages.find((p) => p.id === page.id) || page)
-		alert("Pagina salvata!")
-	}
-
-	const onBlockSubmit = (data: any) => {
-		if (!page || !editingBlockId) return
-
-		const pages = loadPages()
-		const updatedPages = pages.map((p) => {
-			if (p.id !== page.id) return p
-			return {
-				...p,
-				blocks: p.blocks.map((b) => (b.id === editingBlockId ? { ...b, data } : b)),
+		try {
+			setIsLoading(true)
+			const pageId = parseInt(id, 10)
+			if (isNaN(pageId)) {
+				toast.error("ID pagina non valido")
+				navigate("/admin/pages")
+				return
 			}
-		})
-		savePages(updatedPages)
-		setPage(updatedPages.find((p) => p.id === page.id) || page)
-		setEditingBlockId(null)
-		resetBlockForm()
-		alert("Blocco salvato!")
+
+			const [pageData, blocksData] = await Promise.all([
+				getPage(pageId),
+				getBlocksByPageId(pageId),
+			])
+
+			setPage(pageData)
+			setBlocks(blocksData)
+			registerPage("title", { value: pageData.title })
+			registerPage("slug", { value: pageData.slug })
+			registerPage("status", { value: pageData.status })
+		} catch (error: any) {
+			console.error("Errore nel caricamento della pagina:", error)
+			toast.error("Errore nel caricamento della pagina")
+			navigate("/admin/pages")
+		} finally {
+			setIsLoading(false)
+		}
 	}
 
-	const handleAddBlock = (type: BlockType) => {
-		if (!page) return
+	const onPageSubmit = async (data: { title: string; slug: string; status: "draft" | "published" }) => {
+		if (!page || !page.id) return
 
-		const newBlock = createBlock(type, page.blocks.length)
-		const pages = loadPages()
-		const updatedPages = pages.map((p) => (p.id === page.id ? { ...p, blocks: [...p.blocks, newBlock] } : p))
-		savePages(updatedPages)
-		setPage(updatedPages.find((p) => p.id === page.id) || page)
-		setShowAddBlock(false)
-		setEditingBlockId(newBlock.id)
-		resetBlockForm(newBlock.data)
+		try {
+			setIsSaving(true)
+			const updatedPage = await updatePage(page.id, data)
+			setPage(updatedPage)
+			toast.success("Pagina salvata con successo!")
+		} catch (error: any) {
+			console.error("Errore nel salvataggio della pagina:", error)
+			toast.error(error.response?.data?.error?.message || "Errore nel salvataggio della pagina")
+		} finally {
+			setIsSaving(false)
+		}
 	}
 
-	const handleDeleteBlock = (blockId: string) => {
-		if (!page || !confirm("Eliminare questo blocco?")) return
+	const onBlockSubmit = async (data: any) => {
+		if (!page || !page.id || !editingBlockId) return
 
-		const pages = loadPages()
-		const updatedPages = pages.map((p) => {
-			if (p.id !== page.id) return p
-			const filteredBlocks = p.blocks.filter((b) => b.id !== blockId)
+		// Trova il blocco corrente per ottenere pageId e type
+		const currentBlock = blocks.find((b) => b.id === editingBlockId)
+		if (!currentBlock) {
+			toast.error("Blocco non trovato")
+			return
+		}
+
+		try {
+			setIsSaving(true)
+			// Invia tutti i campi obbligatori: pageId, type e data
+			const updatedBlock = await updateBlock(editingBlockId, {
+				pageId: currentBlock.pageId,
+				type: currentBlock.type,
+				data,
+			})
+			setBlocks(blocks.map((b) => (b.id === editingBlockId ? updatedBlock : b)))
+			setEditingBlockId(null)
+			resetBlockForm()
+			toast.success("Blocco salvato con successo!")
+		} catch (error: any) {
+			console.error("Errore nel salvataggio del blocco:", error)
+			toast.error(error.response?.data?.error?.message || "Errore nel salvataggio del blocco")
+		} finally {
+			setIsSaving(false)
+		}
+	}
+
+	const getDefaultBlockData = (type: BlockType): any => {
+		switch (type) {
+			case "hero":
+				return {
+					type: "hero",
+					title: "",
+					subtitle: "",
+					align: "left",
+					backgroundImageUrl: undefined,
+				}
+			case "gallery":
+				return {
+					type: "gallery",
+					images: [],
+					layout: "grid",
+				}
+			case "richText":
+				return {
+					type: "richText",
+					content: "",
+				}
+			case "cta":
+				return {
+					type: "cta",
+					text: "",
+					buttonLabel: "",
+					toSlug: "",
+				}
+			case "navigation":
+				return {
+					type: "navigation",
+				}
+			case "contact":
+				return {
+					type: "contact",
+				}
+		}
+	}
+
+	const handleAddBlock = async (type: BlockType) => {
+		if (!page || !page.id) return
+
+		try {
+			setIsSaving(true)
+			const maxOrder = blocks.length > 0 ? Math.max(...blocks.map((b) => b.order || 0)) : -1
+			const newBlock = await createBlock({
+				pageId: page.id,
+				type,
+				order: maxOrder + 1,
+				data: getDefaultBlockData(type),
+			})
+			setBlocks([...blocks, newBlock])
+			setShowAddBlock(false)
+			if (newBlock.id) {
+				setEditingBlockId(newBlock.id)
+				resetBlockForm(newBlock.data)
+			}
+			toast.success("Blocco creato con successo!")
+		} catch (error: any) {
+			console.error("Errore nella creazione del blocco:", error)
+			toast.error(error.response?.data?.error?.message || "Errore nella creazione del blocco")
+		} finally {
+			setIsSaving(false)
+		}
+	}
+
+	const handleDeleteBlock = async (blockId: number) => {
+		if (!confirm("Eliminare questo blocco?")) return
+
+		try {
+			setIsSaving(true)
+			await deleteBlock(blockId)
+			const filteredBlocks = blocks.filter((b) => b.id !== blockId)
 			// Riordina gli ordini
 			const reorderedBlocks = filteredBlocks.map((b, idx) => ({ ...b, order: idx }))
-			return { ...p, blocks: reorderedBlocks }
-		})
-		savePages(updatedPages)
-		setPage(updatedPages.find((p) => p.id === page.id) || page)
+			// Aggiorna gli ordini sul backend
+			await Promise.all(
+				reorderedBlocks.map((b, idx) => {
+					if (b.id && b.order !== idx) {
+						return updateBlock(b.id, {
+							pageId: b.pageId,
+							type: b.type,
+							order: idx,
+							data: b.data,
+						})
+					}
+					return Promise.resolve()
+				})
+			)
+			setBlocks(reorderedBlocks)
+			if (editingBlockId === blockId) {
+				setEditingBlockId(null)
+				resetBlockForm()
+			}
+			toast.success("Blocco eliminato con successo!")
+		} catch (error: any) {
+			console.error("Errore nell'eliminazione del blocco:", error)
+			toast.error(error.response?.data?.error?.message || "Errore nell'eliminazione del blocco")
+		} finally {
+			setIsSaving(false)
+		}
 	}
 
-	const handleMoveBlock = (blockId: string, direction: "up" | "down") => {
-		if (!page) return
+	const handleMoveBlock = async (blockId: number, direction: "up" | "down") => {
+		try {
+			setIsSaving(true)
+			const sortedBlocks = [...blocks].sort((a, b) => (a.order || 0) - (b.order || 0))
+			const index = sortedBlocks.findIndex((b) => b.id === blockId)
+			if (index === -1) return
 
-		const pages = loadPages()
-		const updatedPages = pages.map((p) => {
-			if (p.id !== page.id) return p
-			const blocks = [...p.blocks].sort((a, b) => a.order - b.order)
-			const index = blocks.findIndex((b) => b.id === blockId)
-			if (index === -1) return p
-
-			if (direction === "up" && index === 0) return p
-			if (direction === "down" && index === blocks.length - 1) return p
+			if (direction === "up" && index === 0) return
+			if (direction === "down" && index === sortedBlocks.length - 1) return
 
 			const newIndex = direction === "up" ? index - 1 : index + 1
-			;[blocks[index], blocks[newIndex]] = [blocks[newIndex], blocks[index]]
-			const reorderedBlocks = blocks.map((b, idx) => ({ ...b, order: idx }))
-			return { ...p, blocks: reorderedBlocks }
-		})
-		savePages(updatedPages)
-		setPage(updatedPages.find((p) => p.id === page.id) || page)
+			;[sortedBlocks[index], sortedBlocks[newIndex]] = [sortedBlocks[newIndex], sortedBlocks[index]]
+			const reorderedBlocks = sortedBlocks.map((b, idx) => ({ ...b, order: idx }))
+			
+			// Aggiorna gli ordini sul backend
+			await Promise.all(
+				reorderedBlocks.map((b, idx) => {
+					if (b.id && b.order !== idx) {
+						return updateBlock(b.id, {
+							pageId: b.pageId,
+							type: b.type,
+							order: idx,
+							data: b.data,
+						})
+					}
+					return Promise.resolve()
+				})
+			)
+			
+			setBlocks(reorderedBlocks)
+			toast.success("Ordine blocchi aggiornato!")
+		} catch (error: any) {
+			console.error("Errore nello spostamento del blocco:", error)
+			toast.error(error.response?.data?.error?.message || "Errore nello spostamento del blocco")
+		} finally {
+			setIsSaving(false)
+		}
 	}
 
-	const startEditingBlock = (block: Block) => {
+	const startEditingBlock = (block: LoopBackBlock) => {
+		if (!block.id) return
 		setEditingBlockId(block.id)
 		// Per la gallery, converti l'array images in JSON string per il textarea
 		const formData: any = { ...block.data }
@@ -151,7 +292,7 @@ const PageEditor: React.FC = () => {
 
 	const blockType = watchBlock("type")
 
-	if (!page) {
+	if (isLoading) {
 		return (
 			<div className="min-h-screen bg-gray-50 flex items-center justify-center">
 				<p className="text-gray-600">Caricamento...</p>
@@ -159,7 +300,15 @@ const PageEditor: React.FC = () => {
 		)
 	}
 
-	const sortedBlocks = [...page.blocks].sort((a, b) => a.order - b.order)
+	if (!page) {
+		return (
+			<div className="min-h-screen bg-gray-50 flex items-center justify-center">
+				<p className="text-gray-600">Pagina non trovata</p>
+			</div>
+		)
+	}
+
+	const sortedBlocks = [...blocks].sort((a, b) => (a.order || 0) - (b.order || 0))
 
 	return (
 		<div className="min-h-screen bg-gray-50">
@@ -205,8 +354,12 @@ const PageEditor: React.FC = () => {
 										<option value="published">Pubblicata</option>
 									</select>
 								</div>
-								<button type="submit" className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 cursor-pointer">
-									Salva Pagina
+								<button
+									type="submit"
+									disabled={isSaving}
+									className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+								>
+									{isSaving ? "Salvataggio..." : "Salva Pagina"}
 								</button>
 							</form>
 						</div>
@@ -217,7 +370,8 @@ const PageEditor: React.FC = () => {
 								<h2 className="text-xl font-semibold">Blocchi</h2>
 								<button
 									onClick={() => setShowAddBlock(!showAddBlock)}
-									className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 cursor-pointer"
+									disabled={isSaving}
+									className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 								>
 									+ Aggiungi Blocco
 								</button>
@@ -271,23 +425,31 @@ const PageEditor: React.FC = () => {
 											</div>
 											<div className="flex gap-2">
 												<button
-													onClick={() => handleMoveBlock(block.id, "up")}
-													disabled={index === 0}
+													onClick={() => block.id && handleMoveBlock(block.id, "up")}
+													disabled={index === 0 || isSaving || !block.id}
 													className="px-2 py-1 text-sm bg-gray-100 rounded disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
 												>
 													↑
 												</button>
 												<button
-													onClick={() => handleMoveBlock(block.id, "down")}
-													disabled={index === sortedBlocks.length - 1}
+													onClick={() => block.id && handleMoveBlock(block.id, "down")}
+													disabled={index === sortedBlocks.length - 1 || isSaving || !block.id}
 													className="px-2 py-1 text-sm bg-gray-100 rounded disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
 												>
 													↓
 												</button>
-												<button onClick={() => startEditingBlock(block)} className="px-2 py-1 text-sm bg-blue-100 rounded cursor-pointer">
+												<button
+													onClick={() => startEditingBlock(block)}
+													disabled={isSaving}
+													className="px-2 py-1 text-sm bg-blue-100 rounded cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+												>
 													Modifica
 												</button>
-												<button onClick={() => handleDeleteBlock(block.id)} className="px-2 py-1 text-sm bg-red-100 rounded cursor-pointer">
+												<button
+													onClick={() => block.id && handleDeleteBlock(block.id)}
+													disabled={isSaving || !block.id}
+													className="px-2 py-1 text-sm bg-red-100 rounded cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+												>
 													Elimina
 												</button>
 											</div>
@@ -429,8 +591,12 @@ const PageEditor: React.FC = () => {
 									)}
 
 									<div className="flex gap-2">
-										<button type="submit" className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 cursor-pointer">
-											Salva Blocco
+										<button
+											type="submit"
+											disabled={isSaving}
+											className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+										>
+											{isSaving ? "Salvataggio..." : "Salva Blocco"}
 										</button>
 										<button
 											type="button"
@@ -438,7 +604,8 @@ const PageEditor: React.FC = () => {
 												setEditingBlockId(null)
 												resetBlockForm()
 											}}
-											className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 cursor-pointer"
+											disabled={isSaving}
+											className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 										>
 											Annulla
 										</button>

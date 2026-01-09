@@ -76,7 +76,47 @@ export type RichTextBlockDataInput = z.infer<typeof richTextBlockDataSchema>
 export type CtaBlockDataInput = z.infer<typeof ctaBlockDataSchema>
 export type NavigationBlockDataInput = z.infer<typeof navigationBlockDataSchema>
 export type ContactBlockDataInput = z.infer<typeof contactBlockDataSchema>
-export type BlockDataInput = z.infer<typeof blockDataSchema>
+export type BlockDataInput = z.infer<typeof blockSchema>
 export type PageInput = z.infer<typeof pageSchema>
 export type CMSStorageInput = z.infer<typeof cmsStorageSchema>
 
+// Schemi Zod per LoopBack - allineati ai modelli backend
+export const loopBackBlockSchema = z.object({
+	id: z.number().optional(),
+	pageId: z.number(),
+	type: z.enum(["hero", "gallery", "richText", "cta", "navigation", "contact"]),
+	order: z.number().int().min(0).optional().default(0),
+	data: blockDataSchema,
+	createdAt: z.date().or(z.string()).optional(),
+	updatedAt: z.date().or(z.string()).optional(),
+})
+
+export const loopBackPageSchema = z.object({
+	id: z.number().optional(),
+	slug: z.string().min(1, "Lo slug è obbligatorio").regex(/^[a-z0-9-]+$/, "Lo slug può contenere solo lettere minuscole, numeri e trattini").max(255, "Lo slug non può superare i 255 caratteri"),
+	title: z.string().min(1, "Il titolo è obbligatorio").max(255, "Il titolo non può superare i 255 caratteri"),
+	status: z.enum(["draft", "published"]).default("draft"),
+	createdAt: z.date().or(z.string()).optional(),
+	updatedAt: z.date().or(z.string()).optional(),
+	blocks: z.array(loopBackBlockSchema).optional(),
+})
+
+// Schema per la creazione di una Page (senza id, createdAt, updatedAt)
+export const loopBackPageCreateSchema = loopBackPageSchema.omit({ id: true, createdAt: true, updatedAt: true, blocks: true })
+
+// Schema per l'aggiornamento di una Page (tutti i campi opzionali tranne id)
+export const loopBackPageUpdateSchema = loopBackPageSchema.partial().required({ id: true })
+
+// Schema per la creazione di un Block (senza id, createdAt, updatedAt)
+export const loopBackBlockCreateSchema = loopBackBlockSchema.omit({ id: true, createdAt: true, updatedAt: true })
+
+// Schema per l'aggiornamento di un Block (tutti i campi opzionali tranne id)
+export const loopBackBlockUpdateSchema = loopBackBlockSchema.partial().required({ id: true })
+
+// Tipi derivati dagli schemi LoopBack
+export type LoopBackBlockInput = z.infer<typeof loopBackBlockSchema>
+export type LoopBackPageInput = z.infer<typeof loopBackPageSchema>
+export type LoopBackPageCreateInput = z.infer<typeof loopBackPageCreateSchema>
+export type LoopBackPageUpdateInput = z.infer<typeof loopBackPageUpdateSchema>
+export type LoopBackBlockCreateInput = z.infer<typeof loopBackBlockCreateSchema>
+export type LoopBackBlockUpdateInput = z.infer<typeof loopBackBlockUpdateSchema>

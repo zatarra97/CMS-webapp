@@ -1,60 +1,100 @@
 import React, { useState, useEffect } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { Page } from "../../../types/cms"
-import { loadPages, savePages, createPage, exportPages, importPages } from "../../../services/cmsStorage"
+import { LoopBackPage } from "../../../types/cms"
+import { getPages, createPage, updatePage, deletePage } from "../../../services/pageService"
+import { toast } from "react-toastify"
 
 const PagesList: React.FC = () => {
-	const [pages, setPages] = useState<Page[]>([])
+	const [pages, setPages] = useState<LoopBackPage[]>([])
+	const [isLoading, setIsLoading] = useState(true)
 	const [isCreating, setIsCreating] = useState(false)
+	const [isCreatingPage, setIsCreatingPage] = useState(false)
 	const [newPageTitle, setNewPageTitle] = useState("")
 	const [newPageSlug, setNewPageSlug] = useState("")
 	const navigate = useNavigate()
 
 	useEffect(() => {
-		setPages(loadPages())
+		loadPages()
 	}, [])
 
-	const handleCreatePage = () => {
+	const loadPages = async () => {
+		try {
+			setIsLoading(true)
+			const data = await getPages()
+			setPages(data)
+		} catch (error) {
+			console.error("Errore nel caricamento delle pagine:", error)
+			toast.error("Errore nel caricamento delle pagine")
+		} finally {
+			setIsLoading(false)
+		}
+	}
+
+	const handleCreatePage = async () => {
 		if (!newPageTitle.trim() || !newPageSlug.trim()) {
-			alert("Inserisci titolo e slug")
+			toast.error("Inserisci titolo e slug")
 			return
 		}
 
 		// Verifica slug univoco
 		if (pages.some((p) => p.slug === newPageSlug.trim().toLowerCase())) {
-			alert("Lo slug è già utilizzato")
+			toast.error("Lo slug è già utilizzato")
 			return
 		}
 
-		const page = createPage(newPageTitle.trim(), newPageSlug.trim().toLowerCase())
-		const updatedPages = [...pages, page]
-		setPages(updatedPages)
-		savePages(updatedPages)
-
-		setNewPageTitle("")
-		setNewPageSlug("")
-		setIsCreating(false)
-		navigate(`/admin/pages/${page.id}`)
+		try {
+			setIsCreatingPage(true)
+			const page = await createPage({
+				title: newPageTitle.trim(),
+				slug: newPageSlug.trim().toLowerCase(),
+				status: "draft",
+			})
+			toast.success("Pagina creata con successo!")
+			setNewPageTitle("")
+			setNewPageSlug("")
+			setIsCreating(false)
+			await loadPages() // Ricarica la lista
+			navigate(`/admin/pages/${page.id}`)
+		} catch (error: any) {
+			console.error("Errore nella creazione della pagina:", error)
+			toast.error(error.response?.data?.error?.message || "Errore nella creazione della pagina")
+		} finally {
+			setIsCreatingPage(false)
+		}
 	}
 
-	const handleDeletePage = (id: string) => {
+	const handleDeletePage = async (id: number) => {
 		if (!confirm("Sei sicuro di voler eliminare questa pagina?")) {
 			return
 		}
 
-		const updatedPages = pages.filter((p) => p.id !== id)
-		setPages(updatedPages)
-		savePages(updatedPages)
+		try {
+			await deletePage(id)
+			toast.success("Pagina eliminata con successo!")
+			await loadPages() // Ricarica la lista
+		} catch (error: any) {
+			console.error("Errore nell'eliminazione della pagina:", error)
+			toast.error(error.response?.data?.error?.message || "Errore nell'eliminazione della pagina")
+		}
 	}
 
-	const handleToggleStatus = (id: string) => {
-		const updatedPages = pages.map((p) => (p.id === id ? { ...p, status: p.status === "draft" ? "published" : "draft" } : p))
-		setPages(updatedPages)
-		savePages(updatedPages)
+	const handleToggleStatus = async (id: number) => {
+		const page = pages.find((p) => p.id === id)
+		if (!page) return
+
+		const newStatus = page.status === "draft" ? "published" : "draft"
+		try {
+			await updatePage(id, { status: newStatus })
+			toast.success(`Pagina ${newStatus === "published" ? "pubblicata" : "spostata in bozza"}!`)
+			await loadPages() // Ricarica la lista
+		} catch (error: any) {
+			console.error("Errore nell'aggiornamento dello status:", error)
+			toast.error(error.response?.data?.error?.message || "Errore nell'aggiornamento dello status")
+		}
 	}
 
 	const handleExport = () => {
-		const json = exportPages()
+		const json = JSON.stringify(pages, null, 2)
 		const blob = new Blob([json], { type: "application/json" })
 		const url = URL.createObjectURL(blob)
 		const a = document.createElement("a")
@@ -64,30 +104,7 @@ const PagesList: React.FC = () => {
 		a.click()
 		document.body.removeChild(a)
 		URL.revokeObjectURL(url)
-	}
-
-	const handleImport = () => {
-		const input = document.createElement("input")
-		input.type = "file"
-		input.accept = "application/json"
-		input.onchange = (e) => {
-			const file = (e.target as HTMLInputElement).files?.[0]
-			if (!file) return
-
-			const reader = new FileReader()
-			reader.onload = (event) => {
-				const content = event.target?.result as string
-				const result = importPages(content)
-				if (result.success) {
-					setPages(loadPages())
-					alert("Importazione completata con successo!")
-				} else {
-					alert(`Errore nell'importazione: ${result.error}`)
-				}
-			}
-			reader.readAsText(file)
-		}
-		input.click()
+		toast.success("Esportazione completata!")
 	}
 
 	return (
@@ -103,16 +120,11 @@ const PagesList: React.FC = () => {
 							Esporta JSON
 						</button>
 						<button
-							onClick={handleImport}
-							className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors cursor-pointer"
-						>
-							Importa JSON
-						</button>
-						<button
 							onClick={() => setIsCreating(true)}
 							className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
+							disabled={isCreatingPage}
 						>
-							+ Nuova Pagina
+							{isCreatingPage ? "Creazione..." : "+ Nuova Pagina"}
 						</button>
 					</div>
 				</div>
@@ -145,9 +157,10 @@ const PagesList: React.FC = () => {
 							<div className="flex gap-2">
 								<button
 									onClick={handleCreatePage}
-									className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer"
+									disabled={isCreatingPage}
+									className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 								>
-									Crea
+									{isCreatingPage ? "Creazione..." : "Crea"}
 								</button>
 								<button
 									onClick={() => {
@@ -155,7 +168,8 @@ const PagesList: React.FC = () => {
 										setNewPageTitle("")
 										setNewPageSlug("")
 									}}
-									className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors cursor-pointer"
+									disabled={isCreatingPage}
+									className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 								>
 									Annulla
 								</button>
@@ -176,7 +190,13 @@ const PagesList: React.FC = () => {
 							</tr>
 						</thead>
 						<tbody className="bg-white divide-y divide-gray-200">
-							{pages.length === 0 ? (
+							{isLoading ? (
+								<tr>
+									<td colSpan={5} className="px-6 py-8 text-center text-gray-500">
+										Caricamento...
+									</td>
+								</tr>
+							) : pages.length === 0 ? (
 								<tr>
 									<td colSpan={5} className="px-6 py-8 text-center text-gray-500">
 										Nessuna pagina. Crea la prima pagina per iniziare.
@@ -197,7 +217,7 @@ const PagesList: React.FC = () => {
 										</td>
 										<td className="px-6 py-4 whitespace-nowrap">
 											<button
-												onClick={() => handleToggleStatus(page.id)}
+												onClick={() => handleToggleStatus(page.id!)}
 												className={`px-3 py-1 rounded-full text-xs font-medium cursor-pointer ${
 													page.status === "published"
 														? "bg-green-100 text-green-800"
@@ -207,10 +227,12 @@ const PagesList: React.FC = () => {
 												{page.status === "published" ? "Pubblicata" : "Bozza"}
 											</button>
 										</td>
-										<td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{page.blocks.length} blocchi</td>
+										<td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+											{page.blocks ? page.blocks.length : 0} blocchi
+										</td>
 										<td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
 											<button
-												onClick={() => handleDeletePage(page.id)}
+												onClick={() => handleDeletePage(page.id!)}
 												className="text-red-600 hover:text-red-900 cursor-pointer"
 											>
 												Elimina
