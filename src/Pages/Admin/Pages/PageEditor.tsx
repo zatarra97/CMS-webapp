@@ -245,6 +245,18 @@ const PageEditor: React.FC = () => {
 										<button onClick={() => handleAddBlock("cta")} className="px-3 py-2 bg-white border rounded-lg hover:bg-gray-50 cursor-pointer">
 											CTA
 										</button>
+										<button
+											onClick={() => handleAddBlock("navigation")}
+											className="px-3 py-2 bg-white border rounded-lg hover:bg-gray-50 cursor-pointer"
+										>
+											Navigation
+										</button>
+										<button
+											onClick={() => handleAddBlock("contact")}
+											className="px-3 py-2 bg-white border rounded-lg hover:bg-gray-50 cursor-pointer"
+										>
+											Contact
+										</button>
 									</div>
 								</div>
 							)}
@@ -398,6 +410,22 @@ const PageEditor: React.FC = () => {
 												)}
 											</div>
 										</>
+									)}
+
+									{blockType === "navigation" && (
+										<div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+											<p className="text-sm text-blue-800">
+												Questo blocco è statico e non richiede configurazione. Mostra automaticamente i link di navigazione principali.
+											</p>
+										</div>
+									)}
+
+									{blockType === "contact" && (
+										<div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+											<p className="text-sm text-blue-800">
+												Questo blocco è statico e non richiede configurazione. Mostra automaticamente il form di contatto, le informazioni di contatto e la mappa.
+											</p>
+										</div>
 									)}
 
 									<div className="flex gap-2">

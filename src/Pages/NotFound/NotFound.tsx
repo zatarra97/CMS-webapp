@@ -2,6 +2,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faHome } from "@fortawesome/free-solid-svg-icons"
 import { Link } from "react-router-dom"
 import Navbar from "../../Components/Navbar"
+import Footer from "../../Components/Footer"
 import NotFoundGif from "../../Images/404.gif"
 
 export default function NotFound() {
@@ -36,6 +37,7 @@ export default function NotFound() {
 					</div>
 				</section>
 			</main>
+			<Footer />
 		</div>
 	)
 }

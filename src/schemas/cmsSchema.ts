@@ -33,16 +33,26 @@ export const ctaBlockDataSchema = z.object({
 	toSlug: z.string().min(1, "Lo slug di destinazione è obbligatorio"),
 })
 
+export const navigationBlockDataSchema = z.object({
+	type: z.literal("navigation"),
+})
+
+export const contactBlockDataSchema = z.object({
+	type: z.literal("contact"),
+})
+
 export const blockDataSchema = z.discriminatedUnion("type", [
 	heroBlockDataSchema,
 	galleryBlockDataSchema,
 	richTextBlockDataSchema,
 	ctaBlockDataSchema,
+	navigationBlockDataSchema,
+	contactBlockDataSchema,
 ])
 
 export const blockSchema = z.object({
 	id: z.string(),
-	type: z.enum(["hero", "gallery", "richText", "cta"]),
+	type: z.enum(["hero", "gallery", "richText", "cta", "navigation", "contact"]),
 	order: z.number().int().min(0),
 	data: blockDataSchema,
 })
@@ -64,6 +74,8 @@ export type HeroBlockDataInput = z.infer<typeof heroBlockDataSchema>
 export type GalleryBlockDataInput = z.infer<typeof galleryBlockDataSchema>
 export type RichTextBlockDataInput = z.infer<typeof richTextBlockDataSchema>
 export type CtaBlockDataInput = z.infer<typeof ctaBlockDataSchema>
+export type NavigationBlockDataInput = z.infer<typeof navigationBlockDataSchema>
+export type ContactBlockDataInput = z.infer<typeof contactBlockDataSchema>
 export type BlockDataInput = z.infer<typeof blockDataSchema>
 export type PageInput = z.infer<typeof pageSchema>
 export type CMSStorageInput = z.infer<typeof cmsStorageSchema>

@@ -32,7 +32,7 @@ export const RichTextBlock: React.FC<RichTextBlockProps> = ({ data }) => {
 	return (
 		<section className="py-12 bg-white">
 			<div className="container mx-auto px-4 sm:px-6 lg:px-8">
-				<div className="max-w-3xl mx-auto prose prose-lg cms-rich-text">
+				<div className="mx-auto prose prose-lg cms-rich-text">
 					<div dangerouslySetInnerHTML={{ __html: processedContent }} />
 				</div>
 			</div>

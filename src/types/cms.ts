@@ -1,6 +1,6 @@
 export type PageStatus = "draft" | "published"
 
-export type BlockType = "hero" | "gallery" | "richText" | "cta"
+export type BlockType = "hero" | "gallery" | "richText" | "cta" | "navigation" | "contact"
 
 export interface HeroBlockData {
 	type: "hero"
@@ -31,7 +31,15 @@ export interface CtaBlockData {
 	toSlug: string
 }
 
-export type BlockData = HeroBlockData | GalleryBlockData | RichTextBlockData | CtaBlockData
+export interface NavigationBlockData {
+	type: "navigation"
+}
+
+export interface ContactBlockData {
+	type: "contact"
+}
+
+export type BlockData = HeroBlockData | GalleryBlockData | RichTextBlockData | CtaBlockData | NavigationBlockData | ContactBlockData
 
 export interface Block {
 	id: string

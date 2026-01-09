@@ -137,6 +137,20 @@ export function createBlock(type: Page["blocks"][0]["type"], order: number): Pag
 					toSlug: "",
 				},
 			}
+		case "navigation":
+			return {
+				...baseBlock,
+				data: {
+					type: "navigation",
+				},
+			}
+		case "contact":
+			return {
+				...baseBlock,
+				data: {
+					type: "contact",
+				},
+			}
 	}
 }
 

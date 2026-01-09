@@ -4,6 +4,8 @@ import { HeroBlock } from "./blocks/HeroBlock"
 import { GalleryBlock } from "./blocks/GalleryBlock"
 import { RichTextBlock } from "./blocks/RichTextBlock"
 import { CtaBlock } from "./blocks/CtaBlock"
+import { NavigationBlock } from "./blocks/NavigationBlock"
+import { ContactBlock } from "./blocks/ContactBlock"
 
 interface BlockRendererProps {
 	block: Block
@@ -19,6 +21,10 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({ block }) => {
 			return <RichTextBlock data={block.data as Block["data"] & { type: "richText" }} />
 		case "cta":
 			return <CtaBlock data={block.data as Block["data"] & { type: "cta" }} />
+		case "navigation":
+			return <NavigationBlock data={block.data as Block["data"] & { type: "navigation" }} />
+		case "contact":
+			return <ContactBlock data={block.data as Block["data"] & { type: "contact" }} />
 		default:
 			return null
 	}

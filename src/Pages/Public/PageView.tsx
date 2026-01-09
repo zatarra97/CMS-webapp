@@ -3,6 +3,8 @@ import { useParams } from "react-router-dom"
 import { Page } from "../../types/cms"
 import { loadPages } from "../../services/cmsStorage"
 import { BlockRenderer } from "../../Components/CMS/BlockRenderer"
+import Footer from "../../Components/Footer"
+import PublicNavbar from "../../Components/PublicNavbar"
 
 const PageView: React.FC = () => {
 	const { slug } = useParams<{ slug: string }>()
@@ -28,14 +30,18 @@ const PageView: React.FC = () => {
 
 	if (notFound) {
 		return (
-			<div className="min-h-screen bg-gray-50 flex items-center justify-center">
-				<div className="text-center">
-					<h1 className="text-4xl font-bold text-gray-900 mb-4">404</h1>
-					<p className="text-gray-600 mb-4">Pagina non trovata</p>
-					<a href="/" className="text-blue-600 hover:underline cursor-pointer">
-						Torna alla home
-					</a>
-				</div>
+			<div className="min-h-screen bg-gray-50 flex flex-col">
+				<PublicNavbar />
+				<main className="flex-1 flex items-center justify-center">
+					<div className="text-center">
+						<h1 className="text-4xl font-bold text-gray-900 mb-4">404</h1>
+						<p className="text-gray-600 mb-4">Pagina non trovata</p>
+						<a href="/" className="text-blue-600 hover:underline cursor-pointer">
+							Torna alla home
+						</a>
+					</div>
+				</main>
+				<Footer />
 			</div>
 		)
 	}
@@ -51,17 +57,21 @@ const PageView: React.FC = () => {
 	const sortedBlocks = [...page.blocks].sort((a, b) => a.order - b.order)
 
 	return (
-		<div className="min-h-screen bg-white">
-			{sortedBlocks.length === 0 ? (
-				<div className="min-h-screen flex items-center justify-center">
-					<div className="text-center">
-						<h1 className="text-3xl font-bold text-gray-900 mb-2">{page.title}</h1>
-						<p className="text-gray-600">Questa pagina non ha ancora contenuti.</p>
+		<div className="min-h-screen bg-white flex flex-col">
+			<PublicNavbar />
+			<main className="flex-1">
+				{sortedBlocks.length === 0 ? (
+					<div className="min-h-screen flex items-center justify-center">
+						<div className="text-center">
+							<h1 className="text-3xl font-bold text-gray-900 mb-2">{page.title}</h1>
+							<p className="text-gray-600">Questa pagina non ha ancora contenuti.</p>
+						</div>
 					</div>
-				</div>
-			) : (
-				sortedBlocks.map((block) => <BlockRenderer key={block.id} block={block} />)
-			)}
+				) : (
+					sortedBlocks.map((block) => <BlockRenderer key={block.id} block={block} />)
+				)}
+			</main>
+			<Footer />
 		</div>
 	)
 }
